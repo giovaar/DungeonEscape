@@ -1,0 +1,76 @@
+# depslib dependency file v1.0
+1750617221 source:e:\3.programacion\programming\platzi\plat_intro_c++\proyectofinal\firstgame\src\player.cpp
+	"Player.h"
+	<iostream>
+
+1750610649 e:\3.programacion\programming\platzi\plat_intro_c++\proyectofinal\firstgame\include\player.h
+
+1750613511 source:e:\3.programacion\programming\platzi\plat_intro_c++\proyectofinal\firstgame\main.cpp
+	<iostream>
+	"Player.h"
+	"MapCell.h"
+	"GameMap.h"
+
+1750610268 e:\3.programacion\programming\platzi\plat_intro_c++\proyectofinal\firstgame\include\mapcell.h
+
+1750613403 source:e:\3.programacion\programming\platzi\plat_intro_c++\proyectofinal\firstgame\src\mapcell.cpp
+	"MapCell.h"
+
+1750613502 e:\3.programacion\programming\platzi\plat_intro_c++\proyectofinal\firstgame\include\gamemap.h
+	"MapCell.h"
+
+1750616591 source:e:\3.programacion\programming\platzi\plat_intro_c++\proyectofinal\firstgame\src\gamemap.cpp
+	"GameMap.h"
+	<iostream>
+	<fstream>
+
+1750613511 source:d:\3.programacion\programming\platzi\plat_intro_c++\proyectofinal\firstgame\main.cpp
+	<iostream>
+	"Player.h"
+	"MapCell.h"
+	"GameMap.h"
+
+1750610649 d:\3.programacion\programming\platzi\plat_intro_c++\proyectofinal\firstgame\include\player.h
+
+1750610268 d:\3.programacion\programming\platzi\plat_intro_c++\proyectofinal\firstgame\include\mapcell.h
+
+1750613502 d:\3.programacion\programming\platzi\plat_intro_c++\proyectofinal\firstgame\include\gamemap.h
+	"MapCell.h"
+
+1750616591 source:d:\3.programacion\programming\platzi\plat_intro_c++\proyectofinal\firstgame\src\gamemap.cpp
+	"GameMap.h"
+	<iostream>
+	<fstream>
+
+1750613403 source:d:\3.programacion\programming\platzi\plat_intro_c++\proyectofinal\firstgame\src\mapcell.cpp
+	"MapCell.h"
+
+1778041112 source:d:\3.programacion\programming\platzi\plat_intro_c++\proyectofinal\firstgame\src\player.cpp
+	"Player.h"
+	<iostream>
+
+1778041560 source:c:\users\giova\onedrive - universidad tecnológica de panamá\code-onedrive-u\plat_intro_c++\proyectofinal\firstgame\main.cpp
+	<iostream>
+	"Player.h"
+	"MapCell.h"
+	"GameMap.h"
+
+1750610649 c:\users\giova\onedrive - universidad tecnológica de panamá\code-onedrive-u\plat_intro_c++\proyectofinal\firstgame\include\player.h
+
+1750610268 c:\users\giova\onedrive - universidad tecnológica de panamá\code-onedrive-u\plat_intro_c++\proyectofinal\firstgame\include\mapcell.h
+
+1750613502 c:\users\giova\onedrive - universidad tecnológica de panamá\code-onedrive-u\plat_intro_c++\proyectofinal\firstgame\include\gamemap.h
+	"MapCell.h"
+
+1778041561 source:c:\users\giova\onedrive - universidad tecnológica de panamá\code-onedrive-u\plat_intro_c++\proyectofinal\firstgame\src\gamemap.cpp
+	"GameMap.h"
+	<iostream>
+	<fstream>
+
+1750613403 source:c:\users\giova\onedrive - universidad tecnológica de panamá\code-onedrive-u\plat_intro_c++\proyectofinal\firstgame\src\mapcell.cpp
+	"MapCell.h"
+
+1778041560 source:c:\users\giova\onedrive - universidad tecnológica de panamá\code-onedrive-u\plat_intro_c++\proyectofinal\firstgame\src\player.cpp
+	"Player.h"
+	<iostream>
+
