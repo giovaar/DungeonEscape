@@ -30,3 +30,14 @@
 *.exe
 *.out
 *.app
+
+/build/
+/savegame.txt
+/savegame.txt.tmp
+!/vendor/raylib/lib/libraylib.a
+.vscode/
+.idea/
+*.pdb
+*.user
+*.log
+/dist/

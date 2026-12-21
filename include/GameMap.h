@@ -1,34 +1,28 @@
-#ifndef GAMEMAP_H
-#define GAMEMAP_H
+#pragma once
+#include <raylib.h>
+#include "WorldObject.h"
+#include <string>
+#include <vector>
 
-
-#include "MapCell.h"
-
-
-class GameMap
-{
-    public:
-        GameMap();
-
-        MapCell* PlayerCell;
-        MapCell cells[15][10];
-
-        void Draw();
-        void DrawIntro();
-        void DrawVictory();
-
-
-        // esta funcion obtiene las coordenadas de player y actualiza el mapa
-        bool setPlayerCell(int PlayerX, int PlayerY);
-
-        bool IsGameOver = false;
-
-
-    protected:
-
-        void LoadMapFromFile();
-
-    private:
+class GameMap {
+public:
+    explicit GameMap(const std::string& path);
+    int width() const { return static_cast<int>(rows.front().size()); }
+    int height() const { return static_cast<int>(rows.size()); }
+    Vector2 spawn() const { return start; }
+    char cell(int x, int y) const;
+    bool blocked(Rectangle box) const;
+    const std::vector<Vector2>& enemySpawns() const { return spawns; }
+    const std::vector<Vector2>& bossSpawns() const { return bosses; }
+    bool onSpikes(Vector2 center) const;
+    bool atExit(Vector2 center) const;
+    const std::vector<WorldObject>& objects() const { return items; }
+    void resetObjects();
+    Contact tryEnter(Rectangle box, Inventory& inventory);
+private:
+    bool hitsWall(Rectangle box) const;
+    std::vector<WorldObject> items;
+    std::vector<std::string> rows;
+    std::vector<Vector2> spawns, bosses;
+    Vector2 start{};
 };
-
-#endif // GAMEMAP_H

@@ -1,133 +1,105 @@
 #include "GameMap.h"
-#include <iostream>
+#include "Constants.h"
+#include <cmath>
 #include <fstream>
+#include <stdexcept>
 
-using namespace std;
-
-GameMap::GameMap()
-{
-    PlayerCell = NULL;
-    LoadMapFromFile();
-    IsGameOver = false;
-}
-
-void GameMap::Draw()
-{
-    for(int i = 0; i < 15; i++)
-    {
-        for(int p = 0; p < 10; p++)
-        {
-            cout << cells[i][p].id;
-        }
-
-        cout << endl;
-    }
-}
-
-bool GameMap::setPlayerCell(int PlayerX, int PlayerY)
-{
-    if(PlayerX < 0 || PlayerX >= 10 || PlayerY < 0 || PlayerY >= 15)
-    {
-        return false;
-    }
-
-    if(cells[PlayerY][PlayerX].IsBlocked() == false)
-    {
-        if(cells[PlayerY][PlayerX].id == '$')
-        {
-            DrawVictory();
-            IsGameOver = true;
-            return true;
-        }
-        else
-        {
-            if(PlayerCell != NULL)
-            {
-                PlayerCell->id = ' ';
+GameMap::GameMap(const std::string& path) {
+    std::ifstream input(path);
+    if (!input) throw std::runtime_error("No se pudo abrir " + path);
+    int starts = 0, exits = 0;
+    std::string line;
+    while (std::getline(input, line)) {
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        const int y = height();
+        if (line.empty() || (y && line.size() != rows.front().size()))
+            throw std::runtime_error("Ancho incorrecto en fila " + std::to_string(y + 1));
+        if (line.find_first_not_of("#.SETKCDM^XB") != std::string::npos)
+            throw std::runtime_error("Simbolo desconocido en fila " + std::to_string(y + 1));
+        for (int x = 0; x < static_cast<int>(line.size()); ++x) {
+            if (line[x] == 'X' || line[x] == 'B') {
+                if (line[x] == 'B') bosses.push_back({(x + 0.5f) * cfg::tile, (y + 0.5f) * cfg::tile});
+                else spawns.push_back({(x + 0.5f) * cfg::tile, (y + 0.5f) * cfg::tile});
+                line[x] = '.';
             }
-
-            PlayerCell = &cells[PlayerY][PlayerX];
-            PlayerCell->id = 'H';
-        }
-
-        return true;
-    }
-    else
-    {
-        return false;
-    }
-}
-
-void GameMap::DrawIntro()
-{
-    string line;
-    ifstream MyFile("Intro.txt");
-
-    if(MyFile.is_open())
-    {
-        while(getline(MyFile, line))
-        {
-            cout << line << endl;
-        }
-
-        cout << endl;
-        cout << "Presiona ENTER para continuar..." << endl;
-        cin.get();
-    }
-    else
-    {
-        cout << "ERROR : INTRO COULD NOT BE LOADED" << endl;
-    }
-}
-
-void GameMap::DrawVictory()
-{
-    string line;
-    ifstream MyFile("Victory.txt");
-
-    if(MyFile.is_open())
-    {
-        while(getline(MyFile, line))
-        {
-            cout << line << endl;
-        }
-
-        cin.get();
-    }
-    else
-    {
-        cout << "ERROR : VICTORY COULD NOT BE LOADED :( " << endl;
-    }
-}
-
-void GameMap::LoadMapFromFile()
-{
-    string line;
-    int row = 0;
-
-    ifstream MyFile("Map.txt");
-
-    if(MyFile.is_open())
-    {
-        while(getline(MyFile, line) && row < 15)
-        {
-            for(int p = 0; p < line.length() && p < 10; p++)
-            {
-                if(line[p] == '0')
-                {
-                    cells[row][p].id = ' ';
-                }
-                else
-                {
-                    cells[row][p].id = line[p];
-                }
+            if (line[x] == 'S') {
+                ++starts;
+                start = {(x + 0.5f) * cfg::tile, (y + 0.5f) * cfg::tile};
             }
+            if (line[x] == 'E') ++exits;
+            if (line[x] == 'K' || line[x] == 'C' || line[x] == 'D' || line[x] == 'M') {
+                items.push_back({static_cast<ObjectType>(line[x]), x, y});
+                line[x] = '.';
+            }
+        }
+        rows.push_back(line);
+    }
+    if (input.bad() || starts != 1 || exits != 1)
+        throw std::runtime_error(path + " requiere un inicio S y una salida E");
+}
 
-            row++;
+char GameMap::cell(int x, int y) const {
+    if (x < 0 || y < 0 || x >= width() || y >= height()) return '#';
+    return rows[y][x];
+}
+
+static int indexOf(float coordinate) {
+    return static_cast<int>(std::floor(coordinate / cfg::tile));
+}
+
+bool GameMap::hitsWall(Rectangle box) const {
+    // El borde derecho e inferior se pueden apoyar en la pared.
+    for (int y = indexOf(box.y); y < (box.y + box.height) / cfg::tile; ++y) {
+        for (int x = indexOf(box.x); x < (box.x + box.width) / cfg::tile; ++x) {
+            const char c = cell(x, y);
+            if (c == '#' || c == 'T') return true;
         }
     }
-    else
-    {
-        cout << "ERROR : MAP FILE COULD NOT BE LOADED" << endl;
+    return false;
+}
+
+static bool touches(Rectangle box, const WorldObject& item) {
+    const int x = item.x * cfg::tile, y = item.y * cfg::tile;
+    return box.x < x + cfg::tile && box.x + box.width > x &&
+           box.y < y + cfg::tile && box.y + box.height > y;
+}
+
+bool GameMap::blocked(Rectangle box) const {
+    if (hitsWall(box)) return true;
+    for (const auto& item : items)
+        if (item.locked() && touches(box, item)) return true;
+    return false;
+}
+
+Contact GameMap::tryEnter(Rectangle box, Inventory& inventory) {
+    // Validar el paso completo antes de consumir llaves o entregar recompensas.
+    if (hitsWall(box)) return Contact::Wall;
+    int required = 0;
+    for (const auto& item : items)
+        if (item.locked() && touches(box, item)) ++required;
+    if (required > inventory.keys) return Contact::NeedsKey;
+
+    for (auto& item : items) {
+        if (item.used || !touches(box, item)) continue;
+        switch (item.type) {
+            case ObjectType::Door:  --inventory.keys; break;
+            case ObjectType::Key:   ++inventory.keys; break;
+            case ObjectType::Coin:  ++inventory.coins; break;
+            case ObjectType::Chest: inventory.coins += 3; break;
+        }
+        item.used = true;
     }
+    return required ? Contact::Unlocked : Contact::Free;
+}
+
+void GameMap::resetObjects() {
+    for (auto& item : items) item.used = false;
+}
+
+bool GameMap::onSpikes(Vector2 center) const {
+    return cell(indexOf(center.x), indexOf(center.y)) == '^';
+}
+
+bool GameMap::atExit(Vector2 center) const {
+    return cell(indexOf(center.x), indexOf(center.y)) == 'E';
 }
