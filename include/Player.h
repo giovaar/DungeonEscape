@@ -1,6 +1,7 @@
 #pragma once
 #include <raylib.h>
 #include "WorldObject.h"
+#include "Hero.h"
 class GameMap;
 
 enum class Facing { Up, Down, Left, Right };
@@ -30,11 +31,14 @@ public:
     bool invulnerable() const { return invulnerabilityTimer > 0 || dashTimer > 0; }
     bool IsDead() const { return life == 0; }
     void TakeDamage(int amount);
-    explicit Player(Vector2 spawn, int coins = 0) : bag{0, coins}, center(spawn) {}
+    explicit Player(Vector2 spawn, int coins = 0, Hero hero = Hero::Errante)
+        : identity(hero), life(stats().hearts), bag{0, coins}, center(spawn) {}
+    Hero heroType() const { return identity; }
+    const HeroStats& stats() const { return heroes[unsigned(identity)]; }
     Vector2 position() const { return center; }
     Rectangle hitbox() const;
     Facing facing() const { return heading; }
-    bool attacking() const { return active > 0; }
+    bool attacking() const { return active > 0 && stats().swordDamage > 0; }
     unsigned long long swingId() const { return swing; }
     void attack();
     Rectangle sword() const;
@@ -58,7 +62,8 @@ private:
     Facing heading = Facing::Down;
     float active = 0, cooldown = 0;
     unsigned long long swing = 0;
-    int life = maxHealth;
+    Hero identity;
+    int life;
     double invulnerabilityTimer = 0;
     Inventory bag{};
     float notice = 0;

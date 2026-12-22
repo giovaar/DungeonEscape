@@ -184,6 +184,73 @@ static void testChestRewards() {
     std::cout << "OK cofre cura al herido y da monedas extra a salud completa\n";
 }
 
+static void testShrine() {
+    const char* save = "build/shrine.txt";
+    const char* path = "build/heroes.txt";
+    std::ofstream(save) << "1 2 17";
+    auto old = SaveSystem::load(save);
+    assert(old && old->active && old->level == 2 && old->coins == 17);
+    assert(old->profile.owns(Hero::Errante) && old->profile.bankCoins == 0);
+    for (auto bad : {"2 0 0 -1 1 0 0", "2 0 0 5 1 3 1", "2 0 0 5 31 0 1", "2 0 0 5 1 -1 1"}) {
+        std::ofstream(save) << bad;
+        assert(!SaveSystem::load(save));
+    }
+    Sanctuary bank;
+    assert(!bank.equip(Hero::Picara) && bank.unlocked == 1);
+    bank.bankCoins = 155;
+    assert(bank.equip(Hero::Picara) && bank.bankCoins == 130);
+    assert(bank.equip(Hero::Errante) && bank.equip(Hero::Picara) && bank.bankCoins == 130);
+    assert(SaveSystem::save(save, {1, 7, bank}));
+    std::ofstream(path) << "S...X.E";
+    Input h{}, right{}, enter{};
+    h.shrine = true;
+    right.select = 1;
+    enter.enter = true;
+    Game game(path, save);
+    game.update(0, h);
+    assert(game.state() == GameState::Shrine);
+    game.update(0, right);
+    game.update(0, enter);
+    game.update(0, enter);
+    auto loaded = SaveSystem::load(save);
+    assert(loaded && loaded->profile.bankCoins == 80 && loaded->profile.unlocked == 7);
+    assert(loaded->level == 1 && loaded->coins == 7);
+    Game knight(path, save);
+    knight.update(0, enter);
+    assert(knight.hero().health() == 4 && knight.hero().stats().swordDamage == 2);
+    game.update(0, right);
+    game.update(0, enter);
+    game.update(0, h);
+    assert(game.state() == GameState::Title);
+    for (auto layout : {"S...X.E", "S.#.X.E", "S.D.X.E"}) {
+        std::ofstream(path) << layout;
+        Game mage(path, save);
+        mage.update(0, enter);
+        assert(mage.sanctuary().bankCoins == 0 && mage.sanctuary().unlocked == 15);
+        assert(mage.hero().health() == 2 && mage.hero().heroType() == Hero::Mago);
+        Input fire{};
+        fire.attack = true;
+        fire.direction.x = 1;
+        mage.update(0.01f, fire);
+        assert(mage.projectiles().size() == 1 && !mage.projectiles().front().hostile);
+        // El guardia puede alejarse durante la trayectoria del proyectil.
+        mage.update(0.9f, {});
+        assert(mage.projectiles().empty());
+        assert(mage.enemies().front().hp() == (layout[2] == '.' ? 1 : 2));
+    }
+    for (bool death : {false, true}) {
+        std::ofstream(path) << (death ? "SM^..E" : "SME");
+        Game run(path, save);
+        run.update(0, enter);
+        run.update(80.f / cfg::speed, {{1,0}});
+        run.update(3, {});
+        assert(run.state() == (death ? GameState::GameOver : GameState::Victory));
+        auto end = SaveSystem::load(save);
+        assert(end && !end->active && end->profile.bankCoins == (death ? 2 : 1));
+    }
+    std::cout << "OK Santuario, compras, guardado, heroes y depositos\n";
+}
+
 static void testRangedCombat() {
     std::ofstream("build/aggro.txt") << "S...E\n.....\nX...F";
     GameMap arena("build/aggro.txt");
@@ -293,6 +360,7 @@ static void testGenerator() {
 }
 
 int main() {
+    testShrine();
     testRangedCombat();
     testGenerator();
     testDanger();

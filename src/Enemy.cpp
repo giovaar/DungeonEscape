@@ -7,7 +7,7 @@
 void Enemy::receiveSwing(const Player& player) {
     if (!player.attacking() || lastSwing == player.swingId() || !touches(player.sword())) return;
     lastSwing = player.swingId();
-    damage(1);
+    damage(player.stats().swordDamage);
 }
 
 Rectangle Enemy::hitbox() const {

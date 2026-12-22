@@ -12,7 +12,7 @@ void Player::TakeDamage(int amount) {
 
 void Player::heal(int amount) {
     if (amount <= 0) return;
-    life = std::min(maxHealth, life + amount);
+    life = std::min(stats().hearts, life + amount);
 }
 
 void Player::gainCoins(int amount) {
@@ -51,7 +51,7 @@ static Vector2 facingVector(Facing heading) {
 }
 
 bool Player::tryDash(Vector2 direction) {
-    if (IsDead() || dashCooldown > 0 || energy < dashCost) return false;
+    if (IsDead() || dashCooldown > 0 || energy < stats().dash) return false;
     Vector2 dir = direction;
     if (std::hypot(dir.x, dir.y) < 0.0001f) dir = facingVector(heading);
     const float length = std::hypot(dir.x, dir.y);
@@ -62,7 +62,7 @@ bool Player::tryDash(Vector2 direction) {
         heading = dashDir.y > 0 ? Facing::Down : Facing::Up;
     dashTimer = dashTime;
     dashCooldown = dashCooldownTime;
-    energy -= dashCost;
+    energy -= stats().dash;
     shield = false;
     blockTimer = 0;
     return true;
@@ -76,8 +76,8 @@ void Player::setBlocking(bool held) {
 GuardResult Player::guard(int amount) {
     if (amount <= 0 || IsDead()) return GuardResult::Guarded;
     if (guardTimer > 0) return GuardResult::Guarded;
-    if (shield && energy >= blockCost) {
-        energy -= blockCost;
+    if (shield && energy >= stats().block) {
+        energy -= stats().block;
         guardTimer = guardRecovery;
         return blockTimer < parryWindow ? GuardResult::Parry : GuardResult::Blocked;
     }
@@ -132,7 +132,7 @@ void Player::move(Vector2 direction, float dt, GameMap& map) {
             heading = direction.x > 0 ? Facing::Right : Facing::Left;
         else
             heading = direction.y > 0 ? Facing::Down : Facing::Up;
-        const float multiplier = shield ? blockSpeedFactor : 1.f;
+        const float multiplier = stats().speed * (shield ? blockSpeedFactor : 1.f);
         velocity = {direction.x / length * cfg::speed * multiplier,
                     direction.y / length * cfg::speed * multiplier};
     }

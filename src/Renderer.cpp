@@ -161,7 +161,9 @@ void sentinel(Vector2 center, float time) {
     DrawRectangle(x - 3, y + 2, 6, 5, gold);
 }
 
-void adventurer(Vector2 pos) {
+void adventurer(Vector2 pos, Hero hero) {
+    const Color cloak[] = {blue, {25,157,132,255}, steel, {149,83,213,255}};
+    const Color fabric = cloak[int(hero)];
     // Silueta de capucha azul, ojos, broche y botas a escala de dos píxeles.
     static constexpr const char* sprite[] = {
         "    ######    ","   #hhhhbb#   ","  #hhbbbbbd#  ","  #hbbbbbbd#  ",
@@ -176,12 +178,65 @@ void adventurer(Vector2 pos) {
         for (int c = 0; c < 14; ++c) {
             char p = sprite[r][c];
             if (p == ' ') continue;
-            Color color = p == 'h' ? Color{103, 167, 238, 255} :
-                          p == 'b' ? blue : p == 'd' ? Color{23, 38, 82, 255} :
+            Color color = p == 'h' ? ColorBrightness(fabric, 0.38f) :
+                          p == 'b' ? fabric : p == 'd' ? ColorBrightness(fabric, -0.48f) :
                           p == 's' ? steel : p == 'g' ? gold : ink;
             DrawRectangle(x - 14 + c * 2, y - 18 + r * 2, 2, 2, color);
         }
     }
+}
+void drawShrine(const Sanctuary& bank, int cursor, float time, bool failed) {
+    for (int y = 0; y < 17; ++y)
+        for (int x = 0; x < 25; ++x)
+            masonry(x*40, y*40, y < 8, x*17 + y*31);
+    DrawRectangle(0, 0, width, height, Fade(ink, 0.62f));
+    centered("SANTUARIO DE HEROES", 46, 38, ivory);
+    centered(TextFormat("Banco   /   %lld monedas", static_cast<long long>(bank.bankCoins)), 104, 22, gold);
+    torch(145, 97, time);
+    torch(855, 97, time);
+
+    DrawCircleGradient(500, 345, 175, Fade(ORANGE, 0.42f), Fade(ORANGE, 0));
+    DrawEllipse(500, 379, 53, 13, ink);
+    for (int i = -3; i <= 3; ++i) {
+        int h = 60 - std::abs(i)*11 + int(9*std::sin(time*7+i*2));
+        DrawRectangle(495+i*10, 374-h, 10, h, ORANGE);
+        DrawRectangle(496+i*10, 374-h/2, 8, h/2, gold);
+        DrawRectangle(459+(i+3)*12, 374+8-std::abs(i)*3, 11, 8, stone);
+        DrawRectangle(499+i*9, 295-int(std::fmod(time*43+(i+3)*27, 92.f)), 3, 4, gold);
+    }
+    for (int i = 0; i < int(heroes.size()); ++i) {
+        const int x = 120 + i*190 + (i >= 2 ? 190 : 0);
+        const Hero hero = Hero(i);
+        const bool focus = cursor == i;
+        const auto& stats = heroes[i];
+        auto label = [x](const char* s, int y, int size, Color color) {
+            DrawText(s, x-MeasureText(s,size)/2, y, size, color);
+        };
+        DrawRectangle(x-90, 191, 180, 243, Fade(ink, 0.8f));
+        DrawRectangleLines(x-90, 191, 180, 243, focus ? gold : stone);
+        if (focus) DrawCircleGradient(x, 306, 85, Fade(gold, 0.35f), Fade(gold, 0));
+        label(stats.name, 217, 24, focus ? gold : ivory);
+        DrawRectangle(x-48, 334, 96, 23, stone);
+        DrawRectangle(x-55, 329, 110, 7, focus ? gold : steel);
+        DrawRectangle(x-60, 354, 120, 5, steel);
+        BeginMode2D(Camera2D{{float(x),293}, {0,0}, 0, 2});
+        adventurer({0,0}, hero);
+        EndMode2D();
+        label(TextFormat("%i corazones", stats.hearts), 369, 16, ivory);
+        label(hero == bank.selected ? "EQUIPADO" : bank.owns(hero) ? "EQUIPAR" :
+              TextFormat("DESBLOQUEAR: %i", stats.price), 400, 15,
+              bank.owns(hero) || bank.bankCoins >= stats.price ? gold : steel);
+    }
+    const char* traits[] = {"Espada corta   /   Velocidad normal",
+        "Velocidad +20%   /   Dash: 20 de energia",
+        "Espada +1   /   Bloqueo: 15 de energia   /   Velocidad -10%",
+        "Proyectil arcano   /   Dispara en la direccion de la mirada"};
+    centered(traits[cursor], 475, 21, ivory);
+    const auto missing = heroes[cursor].price - bank.bankCoins;
+    if (failed) centered("No se pudo guardar", 520, 18, crimson);
+    else if (!bank.owns(Hero(cursor)) && missing > 0)
+        centered(TextFormat("BLOQUEADO   /   Faltan %i monedas", int(missing)), 520, 18, gold);
+    centered("A / D  Elegir      ENTER / ESPACIO  Comprar o equipar      H  Volver", 590, 19, steel);
 }
 } // namespace
 
@@ -189,6 +244,10 @@ void Game::draw() const {
     using namespace cfg;
     const float time = static_cast<float>(GetTime());
     ClearBackground(ink);
+    if (screen == GameState::Shrine) {
+        drawShrine(sanctuary(), cursor, time, saveFailed);
+        return;
+    }
     // Sacudida sutil de cámara al golpear, hacer parry o recibir daño.
     float shakeX = 0, shakeY = 0;
     if (trauma > 0.05f) {
@@ -272,7 +331,7 @@ void Game::draw() const {
         DrawCircleV(player.position(), 18, Fade(blue, 0.18f));
     }
     if (!player.invulnerable() || int(time * 12) % 2 == 0)
-        adventurer(player.position());
+        adventurer(player.position(), player.heroType());
     for (const auto& spark : sparks) {
         const float t = spark.age / 0.3f;
         const float radius = 5 + 12 * t;
@@ -296,7 +355,7 @@ void Game::draw() const {
     static constexpr const char* names[] = {"Nivel 1: El Despertar", "Nivel 2: Las Catacumbas",
                                              "Nivel 3: La Cámara del Guardián"};
     DrawText(names[currentLevelIndex], 14, 5, 20, gold);
-    for (int i = 0; i < Player::maxHealth; ++i) heart(335 + i * 32, i < player.health());
+    for (int i = 0; i < player.stats().hearts; ++i) heart(335 + i * 32, i < player.health());
     DrawText(TextFormat("Monedas  %i", inventory().coins), 465, 20, 20, gold);
     DrawText(TextFormat("Llaves  %i", inventory().keys), 620, 20, 20, ivory);
     // Barra de stamina (esquina superior derecha).
@@ -329,9 +388,14 @@ void Game::draw() const {
         centered(lost ? "HAS CAÍDO" : title ? "DUNGEON ESCAPE" : transition ? "Nivel completado" : "VICTORIA",
                  294, 60, lost ? crimson : ivory);
         centered(lost ? "R para reiniciar  /  ENTER para menú" :
-                 title ? (checkpoint ? "Nueva partida (Enter)  /  Continuar (C)" : "Nueva partida (Enter)") :
+                 title ? (progress.active ? "Nueva partida (Enter)  /  Continuar (C)" : "Nueva partida (Enter)") :
                  transition ? "Enter para continuar" : "Enter para volver al menú",
                  382, 24, gold);
+        if (title) centered("H   /   Santuario de heroes", 412, 18, ivory);
+        else if (!transition)
+            centered(saveFailed ? "Error al guardar el banco" :
+                     TextFormat("+%i monedas    /    Banco: %lld", inventory().coins,
+                                static_cast<long long>(sanctuary().bankCoins)), 412, 18, gold);
         torch(181, 331, time);
         torch(819, 331, time);
     }

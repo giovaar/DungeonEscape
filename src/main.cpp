@@ -34,7 +34,9 @@ static Input keyboard() {
             IsKeyPressed(KEY_ENTER), IsKeyPressed(KEY_R), IsKeyPressed(KEY_F3),
             IsKeyPressed(KEY_SPACE) || IsKeyPressed(KEY_J), IsKeyPressed(KEY_C),
             IsKeyPressed(KEY_LEFT_SHIFT) || IsKeyPressed(KEY_RIGHT_SHIFT) || IsKeyPressed(KEY_K),
-            IsKeyDown(KEY_Q) || IsKeyDown(KEY_L)};
+            IsKeyDown(KEY_Q) || IsKeyDown(KEY_L), IsKeyPressed(KEY_H),
+            int(IsKeyPressed(KEY_D) || IsKeyPressed(KEY_RIGHT)) -
+            int(IsKeyPressed(KEY_A) || IsKeyPressed(KEY_LEFT))};
 }
 
 int Game::run(bool smokeTest) {
@@ -59,7 +61,7 @@ int Game::run(bool smokeTest) {
     if (smokeTest) {
         // Tomar la captura tras dos cuadros mantiene ambos búferes en el mismo estado.
         for (auto state : {GameState::Title, GameState::Playing, GameState::Victory, GameState::GameOver}) {
-            if (state == GameState::GameOver) player.TakeDamage(Player::maxHealth);
+            if (state == GameState::GameOver) player.TakeDamage(player.stats().hearts);
             screen = state;
             renderFrame();
             renderFrame();

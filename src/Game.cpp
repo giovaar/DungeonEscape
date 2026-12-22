@@ -18,8 +18,11 @@ Vector2 normalized(Vector2 from, Vector2 toward) {
 Game::Game() : Game(levels[0]) { procedural = true; }
 
 Game::Game(const std::string& path, const std::string& save)
-    : firstMap(path), savePath(save), campaign(path == levels[0]),
-      checkpoint(campaign ? SaveSystem::load(save) : std::nullopt), map(path) {
+    : firstMap(path), savePath(save.empty() && path == levels[0] ? "savegame.txt" : save),
+      campaign(path == levels[0]), map(path) {
+    if (!savePath.empty()) {
+        if (auto data = SaveSystem::load(savePath)) progress = *data;
+    }
     resetLevel();
 }
 
@@ -36,7 +39,7 @@ void Game::startLevel(int index, int coins) {
 
 void Game::resetLevel() {
     map.resetObjects();
-    player = Player(map.spawn(), startingCoins);
+    player = Player(map.spawn(), startingCoins, sanctuary().selected);
     shots.clear();
     patrols.clear();
     for (auto spawn : map.shadowSpawns()) patrols.emplace_back(spawn, EnemyType::Shadow);
@@ -53,7 +56,7 @@ void Game::addText(Vector2 position, const std::string& message, Color tint) {
 
 void Game::openChest() {
     constexpr int base = 3;
-    if (player.health() < Player::maxHealth) {
+    if (player.health() < player.stats().hearts) {
         player.heal(1);
         player.gainCoins(base);
         addText({player.position().x, player.position().y - 12}, "+1 Corazon", cfg::crimson);
@@ -114,17 +117,52 @@ void Game::updateShots(float dt) {
     }), shots.end());
 }
 
+bool Game::persist(const Checkpoint& next) {
+    saveFailed = !savePath.empty() && !SaveSystem::save(savePath, next);
+    if (!saveFailed) progress = next;
+    return !saveFailed;
+}
+
+void Game::cast() {
+    Vector2 velocity{};
+    switch (player.facing()) {
+        case Facing::Left: velocity.x = -280; break;
+        case Facing::Right: velocity.x = 280; break;
+        case Facing::Up: velocity.y = -280; break;
+        case Facing::Down: velocity.y = 280; break;
+    }
+    shots.push_back({player.position(), velocity, 5, 1, false});
+}
+
 void Game::update(float dt, Input input) {
     if (input.toggleFPS) showFPS = !showFPS;
     if (screen == GameState::Title) {
-        if (input.enter) startLevel(0, 0);
-        else if (input.resume && checkpoint) startLevel(checkpoint->level, checkpoint->coins);
+        if (input.shrine) {
+            cursor = int(sanctuary().selected);
+            screen = GameState::Shrine;
+        } else if (input.enter) startLevel(0, 0);
+        else if (input.resume && progress.active) startLevel(progress.level, progress.coins);
+        return;
+    }
+    if (screen == GameState::Shrine) {
+        if (input.shrine) {
+            screen = GameState::Title;
+            return;
+        }
+        const int count = int(heroes.size());
+        cursor = (cursor + count + input.select) % count;
+        if (input.enter || input.attack) {
+            auto next = progress;
+            if (next.profile.equip(Hero(cursor))) persist(next);
+        }
         return;
     }
     if (screen == GameState::Transition) {
         if (input.enter) startLevel(currentLevelIndex + 1, inventory().coins);
         return;
     }
+    if (saveFailed && (screen == GameState::Victory || screen == GameState::GameOver)
+        && (input.enter || input.restart)) persist(progress);
     if (input.restart && (screen == GameState::GameOver || screen == GameState::Playing)) {
         resetLevel();
         screen = GameState::Playing;
@@ -148,7 +186,11 @@ void Game::update(float dt, Input input) {
     for (int i = 0; i < steps && screen == GameState::Playing; ++i) {
         player.move(input.direction, step, map);
         if (i == 0) {
-            if (input.attack) player.attack();
+            if (input.attack) {
+                const auto before = player.swingId();
+                player.attack();
+                if (player.heroType() == Hero::Mago && player.swingId() != before) cast();
+            }
             if (input.dash) player.tryDash(input.direction);
         }
         if (map.onSpikes(player.position())) player.TakeDamage(1);
@@ -174,11 +216,17 @@ void Game::update(float dt, Input input) {
         if (player.IsDead()) screen = GameState::GameOver;
         else if (map.atExit(player.position())) {
             if (campaign && currentLevelIndex < 2) {
-                Checkpoint next{currentLevelIndex + 1, inventory().coins};
-                saveFailed = !SaveSystem::save(savePath, next);
-                if (!saveFailed) checkpoint = next;
+                persist({currentLevelIndex + 1, inventory().coins, sanctuary()});
                 screen = GameState::Transition;
             } else screen = GameState::Victory;
+        }
+        if (screen == GameState::Victory || screen == GameState::GameOver) {
+            Checkpoint next{0, 0, sanctuary(), false};
+            next.profile.bankCoins += inventory().coins;
+            // Mantener el saldo en memoria si falla el disco y reintentar al salir.
+            progress = next;
+            persist(next);
+            startingCoins = 0;
         }
     }
     for (auto& text : floating) text.age += dt;

@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-enum class GameState { Title, Playing, Transition, Victory, GameOver };
+enum class GameState { Title, Shrine, Playing, Transition, Victory, GameOver };
 
 struct FloatingText {
     Vector2 position{};
@@ -20,12 +20,15 @@ struct Input {
     Vector2 direction{};
     bool enter = false, restart = false, toggleFPS = false, attack = false, resume = false;
     bool dash = false, block = false;
+    bool shrine = false;
+    int select = 0;
 };
 
 class Game {
 public:
     Game();
-    explicit Game(const std::string& path, const std::string& save = "savegame.txt");
+    explicit Game(const std::string& path, const std::string& save = "");
+    const Sanctuary& sanctuary() const { return progress.profile; }
     const Player& hero() const { return player; }
     const std::vector<Enemy>& enemies() const { return patrols; }
     const std::vector<Projectile>& projectiles() const { return shots; }
@@ -48,7 +51,10 @@ private:
     int currentLevelIndex = 0, startingCoins = 0;
     std::string firstMap, savePath;
     bool procedural = false, campaign, saveFailed = false;
-    std::optional<Checkpoint> checkpoint;
+    Checkpoint progress{0, 0, {}, false};
+    int cursor = 0;
+    bool persist(const Checkpoint& next);
+    void cast();
     void startLevel(int index, int coins);
     GameMap map;
     std::vector<Enemy> patrols;
