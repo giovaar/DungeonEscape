@@ -1,5 +1,6 @@
 #include "Game.h"
 #include "Constants.h"
+#include "TouchControls.h"
 #include <cmath>
 
 namespace {
@@ -118,8 +119,6 @@ void treasure(const WorldObject& item, float time) {
     }
 }
 
-constexpr Color crimson{224, 53, 70, 255};
-
 void heart(int x, bool full) {
     constexpr const char* rows[] = {
         " ##  ## ", "########", "########", " ###### ",
@@ -188,10 +187,15 @@ void adventurer(Vector2 pos) {
 void Game::draw() const {
     using namespace cfg;
     const float time = static_cast<float>(GetTime());
-    BeginDrawing();
     ClearBackground(ink);
+    // Sacudida sutil de cámara al golpear, hacer parry o recibir daño.
+    float shakeX = 0, shakeY = 0;
+    if (trauma > 0.05f) {
+        shakeX = std::sin(time * 63) * trauma;
+        shakeY = std::cos(time * 47) * trauma;
+    }
     BeginMode2D(Camera2D{{width / 2.f, (height + hud) / 2.f},
-        {map.width() * tile / 2.f, map.height() * tile / 2.f}, 0, 1});
+        {map.width() * tile / 2.f + shakeX, map.height() * tile / 2.f + shakeY}, 0, 1});
     for (int y = 0; y < map.height(); ++y) {
         for (int x = 0; x < map.width(); ++x) {
             char c = map.cell(x, y);
@@ -230,6 +234,14 @@ void Game::draw() const {
                             player.facing() == Facing::Left ? 180 : 270;
         DrawRing(player.position(), 24, 33, angle - 30, angle + 30, 12, ivory);
     }
+    if (player.isDashing()) {
+        // Estela breve para comunicar el dash.
+        DrawCircleV(player.position(), 17, Fade(ivory, 0.28f));
+    }
+    if (player.blocking()) {
+        DrawCircleLinesV(player.position(), 20, Fade(blue, 0.85f));
+        DrawCircleV(player.position(), 18, Fade(blue, 0.18f));
+    }
     if (!player.invulnerable() || int(time * 12) % 2 == 0)
         adventurer(player.position());
     for (const auto& spark : sparks) {
@@ -242,6 +254,13 @@ void Game::draw() const {
             DrawCircleV(point, 2 - t, Fade(spark.tint, 1 - t));
         }
     }
+    // Textos flotantes de feedback.
+    for (const auto& text : floating) {
+        const float t = text.age / text.lifetime;
+        const int measure = MeasureText(text.message.c_str(), 18);
+        DrawText(text.message.c_str(), int(text.position.x) - measure / 2,
+                 int(text.position.y) - int(20 * t), 18, Fade(text.tint, 1 - t));
+    }
     EndMode2D();
     DrawRectangle(0, 0, width, hud, ink);
     DrawRectangle(0, hud - 2, width, 2, Fade(gold, 0.65f));
@@ -251,7 +270,12 @@ void Game::draw() const {
     for (int i = 0; i < Player::maxHealth; ++i) heart(335 + i * 32, i < player.health());
     DrawText(TextFormat("Monedas  %i", inventory().coins), 465, 20, 20, gold);
     DrawText(TextFormat("Llaves  %i", inventory().keys), 620, 20, 20, ivory);
-    DrawText("WASD/Flechas  Espacio/J Atacar  R Reiniciar  M Audio", 14, 34, 16, steel);
+    // Barra de stamina (esquina superior derecha).
+    DrawText("Energia", 830, 5, 16, steel);
+    DrawRectangle(830, 25, 150, 8, ink);
+    DrawRectangle(830, 25, int(150 * player.staminaFraction()), 8, gold);
+    DrawRectangleLines(829, 24, 152, 10, Fade(steel, 0.6f));
+    DrawText("WASD Mover  Espacio/J Atacar  Shift/K Dash  Q/L Escudo  R Reiniciar  M Audio", 14, 44, 16, steel);
     for (const auto& enemy : patrols) {
         if (!enemy.isBoss() || !enemy.alive()) continue;
         DrawText("JEFE", 14, hud + 6, 16, ivory);
@@ -283,5 +307,5 @@ void Game::draw() const {
         torch(819, 331, time);
     }
     if (showFPS) DrawFPS(12, hud + 6);
-    EndDrawing();
+    if (touch::active()) touch::draw();
 }

@@ -15,4 +15,4 @@ struct Inventory {
     int coins = 0;
 };
 
-enum class Contact { Free, Wall, NeedsKey, Unlocked };
+enum class Contact { Free, Wall, NeedsKey, Unlocked, Chest };

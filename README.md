@@ -2,6 +2,13 @@
 
 Aventura de fantasía oscura en perspectiva cenital. Cruza tres mazmorras, reúne monedas y decide si combates al guardián o esquivas su carga para alcanzar el portal. El proyecto evoluciona del juego de consola [FirstGame](https://github.com/giovaar/FirstGame).
 
+## Características de la v0.2
+
+- Pantalla completa responsive: el juego renderiza en una `RenderTexture2D` de resolución virtual fija (1000×660) y se escala con letterbox al cambiar el tamaño de la ventana (`F11` o `Alt+Enter` alterna pantalla completa).
+- Combate tipo Souls: stamina con regeneración, **dash** con invulnerabilidad y cooldown, y **escudo** con bloqueo y **parry** que aturde al enemigo.
+- Game feel: knockback con colisiones, sacudida de cámara, textos flotantes de feedback y cofres que curan al herido o entregan monedas extra a salud completa.
+- Capa opcional de controles táctiles (D-pad, atacar, dash, escudo) que se activa con entrada táctil o en WebAssembly.
+
 ## Características de la v0.1
 
 - **El Despertar** introduce las patrullas y las puertas con llave. **Las Catacumbas** combina trampas y salas vigiladas. **La Cámara del Guardián** culmina en una arena abierta.
@@ -15,6 +22,9 @@ Aventura de fantasía oscura en perspectiva cenital. Cruza tres mazmorras, reún
 | --- | --- |
 | WASD o flechas | Moverse |
 | Espacio o J | Atacar |
+| Shift o K | Dash / esquiva (consume stamina) |
+| Q o L (mantener) | Escudo / bloqueo (parry en el primer instante) |
+| F11 o Alt+Enter | Alternar pantalla completa / ventana |
 | Enter | Nueva partida, avanzar tras completar un nivel o volver al menú |
 | C | Continuar un guardado desde el menú |
 | R | Reiniciar el nivel durante la partida o tras una derrota |

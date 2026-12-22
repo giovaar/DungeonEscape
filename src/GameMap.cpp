@@ -79,16 +79,19 @@ Contact GameMap::tryEnter(Rectangle box, Inventory& inventory) {
         if (item.locked() && touches(box, item)) ++required;
     if (required > inventory.keys) return Contact::NeedsKey;
 
+    bool openedChest = false;
     for (auto& item : items) {
         if (item.used || !touches(box, item)) continue;
         switch (item.type) {
             case ObjectType::Door:  --inventory.keys; break;
             case ObjectType::Key:   ++inventory.keys; break;
             case ObjectType::Coin:  ++inventory.coins; break;
-            case ObjectType::Chest: inventory.coins += 3; break;
+            case ObjectType::Chest: break; // La recompensa depende de la salud: la aplica Game.
         }
         item.used = true;
+        if (item.type == ObjectType::Chest) openedChest = true;
     }
+    if (openedChest) return Contact::Chest;
     return required ? Contact::Unlocked : Contact::Free;
 }
 

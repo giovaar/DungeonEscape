@@ -3,12 +3,23 @@
 #include "Player.h"
 #include "Enemy.h"
 #include "SaveSystem.h"
+#include <string>
+#include <vector>
 
 enum class GameState { Title, Playing, Transition, Victory, GameOver };
+
+struct FloatingText {
+    Vector2 position{};
+    std::string message;
+    float age = 0;
+    float lifetime = 0.9f;
+    Color tint{};
+};
 
 struct Input {
     Vector2 direction{};
     bool enter = false, restart = false, toggleFPS = false, attack = false, resume = false;
+    bool dash = false, block = false;
 };
 
 class Game {
@@ -23,8 +34,12 @@ public:
     const Inventory& inventory() const { return player.inventory(); }
     const GameMap& level() const { return map; }
     bool needsKey() const { return player.needsKey(); }
+    const std::vector<FloatingText>& texts() const { return floating; }
+    float shake() const { return trauma; }
 private:
     void resetLevel();
+    void openChest();
+    void addText(Vector2 position, const std::string& message, Color tint);
     int currentLevelIndex = 0, startingCoins = 0;
     std::string firstMap, savePath;
     bool campaign, saveFailed = false;
@@ -36,6 +51,8 @@ private:
     GameState screen = GameState::Title;
     struct Spark { Vector2 position; Color tint; float age = 0; };
     std::vector<Spark> sparks;
+    std::vector<FloatingText> floating;
+    float trauma = 0;
     bool showFPS = false;
     void draw() const;
 };

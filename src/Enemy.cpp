@@ -22,9 +22,25 @@ bool Enemy::touches(Rectangle target) const {
            box.y < target.y + target.height && target.y < box.y + box.height;
 }
 
+void Enemy::knockback(Vector2 direction, const GameMap& map) {
+    const float distance = 12.0f;
+    const int steps = 4;
+    for (int i = 0; i < steps; ++i) {
+        const Vector2 previous = center;
+        center.x += direction.x * distance / steps;
+        if (map.blocked(hitbox())) center.x = previous.x;
+        center.y += direction.y * distance / steps;
+        if (map.blocked(hitbox())) center.y = previous.y;
+    }
+}
+
 void Enemy::update(float dt, const GameMap& map, Vector2 target) {
     if (dt <= 0 || !alive()) return;
     flash = std::max(0.f, flash - dt);
+    if (stunTimer > 0) {
+        stunTimer -= dt;
+        return; // Aturdido: no se mueve ni ataca.
+    }
     if (isBoss()) {
         remaining -= dt;
         if (remaining <= 0) {

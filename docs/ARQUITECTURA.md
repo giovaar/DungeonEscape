@@ -36,3 +36,11 @@ La marca `^` identifica pinchos transitables. Cada `X` define el origen de una p
 Durante la partida, `Game::update` subdivide el tiempo en intervalos de hasta 1/60 s. Comprueba los pinchos en el centro del jugador y el contacto entre las cajas del jugador y el enemigo. `Player::TakeDamage` descuenta salud y protege durante 1,2 segundos incluso si el jugador permanece inmóvil.
 
 Al perder el último corazón, `GameState::GameOver` detiene la simulación. R inicia otra partida y Enter vuelve al menú. Ambos restauran las patrullas, la salud, los temporizadores, el inventario y los objetos mediante `resetLevel`.
+
+## Fase 8 (v0.2): combate de peso y pantalla completa responsive
+
+`Player` añade stamina (`energy`), dash y escudo. `tryDash` consume 30 de stamina, impone una breve invulnerabilidad y un cooldown, y mueve al jugador a 520 px/s en la dirección del movimiento o de `facing`. `setBlocking` reduce la velocidad a la mitad; `guard(amount)` consume 25 de stamina por bloqueo y devuelve `Parry` si el impacto ocurre dentro de los primeros 0,20 s de levantar el escudo, `Blocked` después y `Hit` sin escudo. `Game` traduce el resultado en aturdimiento del enemigo, knockback, textos flotantes y sacudida de cámara (`trauma`).
+
+El knockback de jugador y enemigo desplaza en pasos cortos consultando `GameMap::blocked`, por lo que respeta muros. Los cofres ya no suman monedas en `GameMap::tryEnter`; en su lugar devuelven `Contact::Chest` y es `Game::openChest` quien decide la recompensa según la salud (cura +1 corazón o monedas extra) y muestra el texto flotante.
+
+La presentación usa una `RenderTexture2D` de resolución virtual fija (1000×660) escalada con letterbox (`Viewport.h`). `main.cpp` habilita `FLAG_WINDOW_RESIZABLE`, alterna pantalla completa con F11 o Alt+Enter y fusiona la entrada táctil opcional (`TouchControls.h`) solo cuando hay toques o en `__EMSCRIPTEN__`. Las pruebas de `tests/logic.cpp` verifican stamina, dash, escudo, parry, knockback y cofres sin enlazar raylib.

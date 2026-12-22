@@ -42,7 +42,7 @@ static void testDanger() {
         game.update(5 * cfg::tile / cfg::speed, {{1, 0}});
         assert(game.level().onSpikes(game.position()));
         assert(game.hero().health() == 2 && game.hero().invulnerable());
-        assert(game.inventory().coins == 4 && !game.level().blocked({160, 0, 40, 40}));
+        assert(game.inventory().coins == 7 && !game.level().blocked({160, 0, 40, 40}));
         game.update(1.0f, {});
         assert(game.hero().health() == 2);
         game.update(0.2f, {});
@@ -78,8 +78,115 @@ static void testDanger() {
     std::cout << "OK pinchos, invulnerabilidad, patrulla, derrota, reinicio y menu\n";
 }
 
+static void testStaminaDashBlock() {
+    std::ofstream("build/arena.txt") << "S..........E";
+    GameMap arena("build/arena.txt");
+
+    const auto advance = [&](Player& hero, float seconds) {
+        const int frames = static_cast<int>(std::ceil(seconds * 60));
+        for (int i = 0; i < frames; ++i) hero.move({0, 0}, 1.0f / 60, arena);
+    };
+
+    // Consumo y regeneración de stamina.
+    Player hero(arena.spawn());
+    assert(hero.stamina() == Player::maxStamina);
+    assert(hero.tryDash({1, 0}));
+    assert(hero.stamina() == Player::maxStamina - Player::dashCost);
+    assert(hero.isDashing() && hero.invulnerable());
+    advance(hero, Player::dashTime);
+    assert(!hero.isDashing() && !hero.invulnerable());
+    assert(hero.stamina() == Player::maxStamina - Player::dashCost); // sin regeneración durante el dash
+    advance(hero, 1.0f);
+    assert(hero.stamina() > Player::maxStamina - Player::dashCost);
+    advance(hero, 2.0f);
+    assert(hero.stamina() == Player::maxStamina); // tope
+
+    // Cooldown del dash.
+    assert(hero.tryDash({1, 0}));
+    assert(!hero.tryDash({1, 0})); // en cooldown
+    advance(hero, Player::dashCooldownTime);
+    assert(hero.tryDash({0, 0})); // sin dirección usa la orientación
+    advance(hero, 3.0f);
+    assert(hero.stamina() == Player::maxStamina);
+
+    // Escudo: parry en la ventana inicial y bloqueo después.
+    Player shield(arena.spawn());
+    assert(shield.guard(1) == GuardResult::Hit); // sin escudo recibe el golpe
+    shield.setBlocking(true);
+    assert(shield.blocking());
+    assert(shield.guard(1) == GuardResult::Parry);
+    assert(shield.stamina() == Player::maxStamina - Player::blockCost);
+    shield.move({0, 0}, Player::guardRecovery + Player::parryWindow + 0.1f, arena);
+    assert(shield.guard(1) == GuardResult::Blocked);
+    assert(shield.stamina() == Player::maxStamina - 2 * Player::blockCost);
+    std::cout << "OK stamina, dash con invulnerabilidad y cooldown, escudo y parry\n";
+}
+
+static void testKnockback() {
+    std::ofstream("build/knock.txt") << "#SE";
+    GameMap map("build/knock.txt");
+    Player hero(map.spawn());
+    const float before = hero.position().x;
+    hero.knockback({-1, 0}, map); // empujado contra el muro izquierdo
+    assert(hero.position().x > 30 && hero.position().x < before);
+    assert(!map.blocked(hero.hitbox()));
+
+    Enemy foe(map.spawn());
+    foe.knockback({-1, 0}, map);
+    assert(!map.blocked(foe.hitbox()));
+    std::cout << "OK knockback sin atravesar paredes\n";
+}
+
+static void testParryStunsAndBlocks() {
+    std::ofstream("build/parry.txt") << "XSE";
+    Game game("build/parry.txt");
+    game.update(0, {{}, true});
+    // El enemigo (X, a la izquierda) avanza hacia el jugador.
+    for (int i = 0; i < 9; ++i) game.update(1.0f / 60, {});
+    Input guard{};
+    guard.block = true;
+    bool stunned = false;
+    for (int i = 0; i < 60 && !stunned; ++i) {
+        game.update(1.0f / 60, guard);
+        for (const auto& enemy : game.enemies()) if (enemy.stunned()) stunned = true;
+    }
+    assert(stunned);
+    assert(game.hero().health() == Player::maxHealth); // el parry evita el daño
+    const float px = game.enemies().front().position().x;
+    game.update(0.3f, guard);
+    assert(game.enemies().front().stunned()); // sigue aturdido
+    assert(std::abs(game.enemies().front().position().x - px) < 0.001f); // no se mueve
+    std::cout << "OK parry aturde al enemigo y el bloqueo evita el daño\n";
+}
+
+static void testChestRewards() {
+    // Cofre a salud completa -> monedas extra.
+    std::ofstream("build/chest.txt") << "SCE";
+    {
+        Game game("build/chest.txt");
+        game.update(0, {{}, true});
+        game.update(2 * cfg::tile / cfg::speed, {{1, 0}});
+        assert(game.inventory().coins == 6);
+        assert(game.hero().health() == Player::maxHealth);
+    }
+    // Cofre con el jugador herido -> cura un corazón además de dar monedas.
+    std::ofstream("build/chest.txt") << "S^CE";
+    {
+        Game game("build/chest.txt");
+        game.update(0, {{}, true});
+        game.update(3 * cfg::tile / cfg::speed, {{1, 0}});
+        assert(game.hero().health() == Player::maxHealth); // herido 2 -> curado 3
+        assert(game.inventory().coins == 3);
+    }
+    std::cout << "OK cofre cura al herido y da monedas extra a salud completa\n";
+}
+
 int main() {
     testDanger();
+    testStaminaDashBlock();
+    testKnockback();
+    testParryStunsAndBlocks();
+    testChestRewards();
     assert(!SaveSystem::load("build/missing-checkpoint.txt"));
     for (auto record : {"", "1 1", "1 3 0", "2 1 0", "1 1 -4", "1 2 4extra", "abc"}) {
         std::ofstream("build/bad-save.txt") << record;
@@ -165,17 +272,17 @@ int main() {
         walk(1, 0);
         walk(0, 9);
         walk(-1, 0);
-        assert(game.inventory().coins == 3);
+        assert(game.inventory().coins == 6);
         walk(1, 0);
         walk(-1, 0);
-        assert(game.inventory().coins == 3);
+        assert(game.inventory().coins == 6);
         walk(1, 0);
         walk(0, -9);
         walk(2, 0);
-        assert(game.inventory().coins == 4);
+        assert(game.inventory().coins == 7);
         walk(-2, 0);
         walk(6, 0);
-        assert(game.inventory().coins == 4);
+        assert(game.inventory().coins == 7);
         walk(0, -1);
         walk(4, 0);
         walk(0, 5);
@@ -190,7 +297,7 @@ int main() {
         assert(clear());
         walk(0, 5);
         walk(6, 0);
-        assert(game.inventory().coins == 6);
+        assert(game.inventory().coins == 9);
         walk(0, -10);
         assert(game.state() == GameState::Playing && game.needsKey());
         assert(game.position().y >= 209 && game.position().y < 211);
@@ -206,33 +313,33 @@ int main() {
         assert(game.inventory().keys == 1);
         walk(-2, 0);
         walk(0, -10);
-        assert(game.inventory().keys == 0 && game.inventory().coins == 6);
+        assert(game.inventory().keys == 0 && game.inventory().coins == 9);
         assert(!game.level().blocked({800, 160, 40, 40}));
         for (const auto& item : game.level().objects()) assert(item.used);
         walk(1, 0);
 
         assert(game.state() == GameState::Transition && map.atExit(game.position()));
         auto saved = SaveSystem::load(save);
-        assert(saved && saved->level == 1 && saved->coins == 6);
+        assert(saved && saved->level == 1 && saved->coins == 9);
         Game resumed("maps/level1.txt", save);
         Input resume{};
         resume.resume = true;
         resumed.update(0, resume);
-        assert(resumed.state() == GameState::Playing && resumed.inventory().coins == 6);
+        assert(resumed.state() == GameState::Playing && resumed.inventory().coins == 9);
         assert(resumed.enemies().size() == 2);
         game.update(0, {{}, true});
         walk(3, 0);
-        assert(game.inventory().coins == 7);
+        assert(game.inventory().coins == 10);
         game.update(0, {{}, false, true});
-        assert(game.inventory().coins == 6);
+        assert(game.inventory().coins == 9);
         walk(20, 0);
-        assert(game.state() == GameState::Transition && game.inventory().coins == 7);
+        assert(game.state() == GameState::Transition && game.inventory().coins == 10);
         saved = SaveSystem::load(save);
-        assert(saved && saved->level == 2 && saved->coins == 7);
+        assert(saved && saved->level == 2 && saved->coins == 10);
         game.update(0, {{}, true});
         assert(game.enemies().size() == 1 && game.enemies()[0].isBoss());
         walk(20, 0);
-        assert(game.state() == GameState::Victory && game.inventory().coins == 8);
+        assert(game.state() == GameState::Victory && game.inventory().coins == 11);
         game.update(0, {{}, true});
         assert(game.state() == GameState::Title);
         game.update(0, {{}, true});
