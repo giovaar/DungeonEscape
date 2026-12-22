@@ -68,6 +68,8 @@ std::vector<std::string> DungeonGenerator::generate(int floorNumber, std::uint32
             grid[y-2][x+pick(5)-2] = 'X';
             grid[y+2][x+pick(5)-2] = '^';
             grid[y][x-2] = 'M';
+            if (pick(100) < (floorNumber == 1 ? 35 : 70))
+                grid[y+1][x+3] = pick(2) ? 'F' : 'A';
             if (i == keyRoom && floorNumber < 3) grid[y][x+2] = 'K';
         }
     }

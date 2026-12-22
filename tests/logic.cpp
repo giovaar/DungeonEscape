@@ -184,6 +184,50 @@ static void testChestRewards() {
     std::cout << "OK cofre cura al herido y da monedas extra a salud completa\n";
 }
 
+static void testRangedCombat() {
+    std::ofstream("build/aggro.txt") << "S...E\n.....\nX...F";
+    GameMap arena("build/aggro.txt");
+    Enemy guard(arena.enemySpawns().front());
+    Enemy shadow(arena.shadowSpawns().front(), EnemyType::Shadow);
+    guard.update(0.2f, arena, arena.spawn());
+    shadow.update(0.2f, arena, {180,20});
+    assert(guard.position().y < 100 && shadow.position().y < guard.position().y);
+    assert(shadow.hp() == 1);
+
+    for (char obstacle : {'#', 'D'}) {
+        std::ofstream("build/ranged.txt") << "A...S." << obstacle << "E";
+        for (int mode = 0; mode < 4; ++mode) {
+            Game game("build/ranged.txt");
+            game.update(0, {{}, true});
+            game.update(1.5f, {});
+            assert(game.enemies().front().pattern() == Pattern::Warning);
+            assert(game.projectiles().empty());
+            game.update(0.8f, {});
+            assert(game.projectiles().size() == 1);
+            Input defense{};
+            defense.block = mode == 1;
+            game.update(0.16f, defense);
+            defense.block = mode == 1 || mode == 2;
+            defense.dash = mode == 3;
+            if (defense.dash) defense.direction = {-1,0};
+            game.update(0.13f, defense);
+            assert(game.hero().health() == (mode == 0 ? 2 : 3));
+            if (defense.block) {
+                assert(game.hero().stamina() == 100 - Player::blockCost);
+                assert(!game.texts().empty());
+                assert(game.texts().back().message == (mode == 1 ? "BLOQUEADO" : "PARRY!"));
+            }
+            if (defense.dash) {
+                assert(game.projectiles().size() == 1);
+                assert(game.projectiles().front().position.x > game.position().x);
+                game.update(0.4f, {});
+                assert(game.hero().health() == 3);
+            }
+            assert(game.projectiles().empty());
+        }
+    }
+}
+
 static void testGenerator() {
     for (int floor = 1; floor <= 3; ++floor) {
         for (std::uint32_t seed = 0; seed < 128; ++seed) {
@@ -194,6 +238,8 @@ static void testGenerator() {
             std::string cells;
             for (const auto& row : grid) cells += row;
             auto count = [&](char c) { return std::count(cells.begin(), cells.end(), c); };
+            assert(int(map.shadowSpawns().size()) == count('F'));
+            assert(int(map.cultistSpawns().size()) == count('A'));
             assert(count('S') == 1 && count('E') == 1 && count('C') >= 1);
             assert(count('X') >= 1 && count('T') && count('^') && count('M'));
             assert(count('K') == (floor < 3) && count('D') == (floor < 3));
@@ -247,6 +293,7 @@ static void testGenerator() {
 }
 
 int main() {
+    testRangedCombat();
     testGenerator();
     testDanger();
     testStaminaDashBlock();

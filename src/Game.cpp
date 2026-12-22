@@ -37,7 +37,10 @@ void Game::startLevel(int index, int coins) {
 void Game::resetLevel() {
     map.resetObjects();
     player = Player(map.spawn(), startingCoins);
+    shots.clear();
     patrols.clear();
+    for (auto spawn : map.shadowSpawns()) patrols.emplace_back(spawn, EnemyType::Shadow);
+    for (auto spawn : map.cultistSpawns()) patrols.emplace_back(spawn, EnemyType::Cultist);
     for (const auto spawn : map.enemySpawns()) patrols.emplace_back(spawn);
     for (const auto spawn : map.bossSpawns()) patrols.emplace_back(spawn, true);
     floating.clear();
@@ -59,6 +62,56 @@ void Game::openChest() {
         player.gainCoins(base + 3);
         addText(player.position(), "+6 Monedas", cfg::gold);
     }
+}
+
+void Game::defend(Vector2 source, int damage, Enemy* attacker) {
+    switch (player.guard(damage)) {
+        case GuardResult::Parry:
+            if (attacker) attacker->stun(0.8f);
+            if (attacker) attacker->knockback(normalized(source, player.position()), map);
+            addText({player.position().x, player.position().y - 18}, "PARRY!", cfg::ivory);
+            trauma = std::max(trauma, 5.f);
+            break;
+        case GuardResult::Blocked:
+            addText({player.position().x, player.position().y - 18}, "BLOQUEADO", cfg::steel);
+            trauma = std::max(trauma, 2.f);
+            break;
+        case GuardResult::Guarded:
+            break;
+        case GuardResult::Hit: {
+            const int before = player.health();
+            player.TakeDamage(damage);
+            if (player.health() < before) {
+                player.knockback(normalized(player.position(), source), map);
+                trauma = std::max(trauma, 4.f);
+            }
+            break;
+        }
+    }
+}
+
+void Game::updateShots(float dt) {
+    // El paso de simulación de 1/60 s limita el avance a menos de un radio.
+    shots.erase(std::remove_if(shots.begin(), shots.end(), [&](Projectile& shot) {
+        shot.lifetime -= dt;
+        shot.position.x += shot.velocity.x * dt;
+        shot.position.y += shot.velocity.y * dt;
+        const auto box = shot.hitbox();
+        if (shot.lifetime <= 0 || map.blocked(box)) return true;
+        if (!shot.hostile) {
+            for (auto& enemy : patrols) {
+                if (!enemy.touches(box)) continue;
+                enemy.damage(shot.damage);
+                return true;
+            }
+            return false;
+        }
+        const auto hero = player.hitbox();
+        if (player.isDashing() || box.x >= hero.x + hero.width || box.x + box.width <= hero.x ||
+            box.y >= hero.y + hero.height || box.y + box.height <= hero.y) return false;
+        defend(shot.position, shot.damage, nullptr);
+        return true;
+    }), shots.end());
 }
 
 void Game::update(float dt, Input input) {
@@ -101,38 +154,19 @@ void Game::update(float dt, Input input) {
         if (map.onSpikes(player.position())) player.TakeDamage(1);
         for (auto& enemy : patrols) {
             const int hpBefore = enemy.hp();
-            enemy.update(step, map, player.position());
+            // La campaña clásica conserva sus recorridos de patrulla originales.
+            if (auto shot = enemy.update(step, map, player.position(), procedural || !campaign))
+                shots.push_back(*shot);
             enemy.receiveSwing(player);
             if (enemy.hp() < hpBefore) {
                 enemy.knockback(normalized(enemy.position(), player.position()), map);
                 trauma = std::max(trauma, 3.f);
             }
             if (enemy.touches(player.hitbox())) {
-                switch (player.guard(1)) {
-                    case GuardResult::Parry:
-                        enemy.stun(0.8f);
-                        enemy.knockback(normalized(enemy.position(), player.position()), map);
-                        addText({player.position().x, player.position().y - 18}, "PARRY!", cfg::ivory);
-                        trauma = std::max(trauma, 5.f);
-                        break;
-                    case GuardResult::Blocked:
-                        addText({player.position().x, player.position().y - 18}, "BLOQUEADO", cfg::steel);
-                        trauma = std::max(trauma, 2.f);
-                        break;
-                    case GuardResult::Guarded:
-                        break;
-                    case GuardResult::Hit: {
-                        const int before = player.health();
-                        player.TakeDamage(1);
-                        if (player.health() < before) {
-                            player.knockback(normalized(player.position(), enemy.position()), map);
-                            trauma = std::max(trauma, 4.f);
-                        }
-                        break;
-                    }
-                }
+                defend(enemy.position(), 1, &enemy);
             }
         }
+        updateShots(step);
         if (player.contact() == Contact::Chest) {
             openChest();
             player.clearContact();

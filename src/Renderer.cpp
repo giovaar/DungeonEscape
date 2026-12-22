@@ -224,13 +224,38 @@ void Game::draw() const {
         if (!enemy.alive()) continue;
         const Rectangle box = enemy.hitbox();
         if (enemy.isBoss()) DrawRectangleRounded(box, 0.3f, 6, MAROON);
-        sentinel(enemy.position(), time);
+        if (enemy.type() == EnemyType::Shadow || enemy.type() == EnemyType::Cultist) {
+            const bool ghost = enemy.type() == EnemyType::Shadow;
+            const char* sprite[] = {
+                "    oo   ", "   ohho  ", "  ohhhho ", " oh....ho", " oh.gg.ho",
+                "  ohhho  ", " oghhhgo ", "ohhggghho", "ohhhghhho", " ohhghho ",
+                ghost ? " oho oho " : "ohgggggho", ghost ? " o    o  " : "ooooooooo"
+            };
+            const auto pos = enemy.position();
+            const int top = int(pos.y) - 18 + (ghost ? int(3*std::sin(time*6)) : 0);
+            for (int r = 0; r < 12; ++r) for (int c = 0; c < 9; ++c) {
+                const char pixel = sprite[r][c];
+                if (pixel == ' ') continue;
+                Color color = pixel == 'g' ? (ghost ? SKYBLUE : gold) :
+                              pixel == 'h' ? (ghost ? Color{113,65,181,190} : crimson) :
+                              ghost ? Color{14,56,76,200} : ink;
+                DrawRectangle(int(pos.x)-13+c*3, top+r*3, 3, 3, color);
+            }
+            if (enemy.pattern() == Pattern::Warning)
+                DrawRing(pos, 20, 23, 0, 360, 24, gold);
+        } else sentinel(enemy.position(), time);
         if (enemy.pattern() == Pattern::Warning) DrawRectangleLinesEx(box, 3, ORANGE);
         if (enemy.flashing()) DrawRectangleRounded(box, 0.4f, 6, Fade(WHITE, 0.8f));
         if (enemy.hp() < enemy.maxHp()) {
             DrawRectangle(box.x, box.y - 6, box.width, 3, ink);
             DrawRectangle(box.x, box.y - 6, box.width * enemy.hp() / enemy.maxHp(), 3, RED);
         }
+    }
+    for (const auto& shot : shots) {
+        const Color glow = shot.hostile ? ORANGE : SKYBLUE;
+        DrawCircleV(shot.position, shot.radius*2, Fade(glow, 0.32f));
+        DrawCircleV(shot.position, shot.radius, glow);
+        DrawCircleV(shot.position, shot.radius*0.55f, WHITE);
     }
     if (player.attacking()) {
         const float angle = player.facing() == Facing::Right ? 0 :

@@ -25,12 +25,13 @@ GameMap::GameMap(std::vector<std::string> grid) {
         const int y = height();
         if (line.empty() || (y && line.size() != rows.front().size()))
             throw std::runtime_error("Ancho incorrecto en fila " + std::to_string(y + 1));
-        if (line.find_first_not_of("#.SETKCDM^XB") != std::string::npos)
+        if (line.find_first_not_of("#.SETKCDM^XBFA") != std::string::npos)
             throw std::runtime_error("Simbolo desconocido en fila " + std::to_string(y + 1));
         for (int x = 0; x < static_cast<int>(line.size()); ++x) {
-            if (line[x] == 'X' || line[x] == 'B') {
-                if (line[x] == 'B') bosses.push_back({(x + 0.5f) * cfg::tile, (y + 0.5f) * cfg::tile});
-                else spawns.push_back({(x + 0.5f) * cfg::tile, (y + 0.5f) * cfg::tile});
+            if (line[x] == 'X' || line[x] == 'B' || line[x] == 'F' || line[x] == 'A') {
+                auto& group = line[x] == 'B' ? bosses : line[x] == 'F' ? shadows :
+                              line[x] == 'A' ? cultists : spawns;
+                group.push_back({(x + 0.5f) * cfg::tile, (y + 0.5f) * cfg::tile});
                 line[x] = '.';
             }
             if (line[x] == 'S') {

@@ -28,6 +28,7 @@ public:
     explicit Game(const std::string& path, const std::string& save = "savegame.txt");
     const Player& hero() const { return player; }
     const std::vector<Enemy>& enemies() const { return patrols; }
+    const std::vector<Projectile>& projectiles() const { return shots; }
     int run(bool smokeTest);
     void update(float dt, Input input);
     GameState state() const { return screen; }
@@ -38,6 +39,9 @@ public:
     const std::vector<FloatingText>& texts() const { return floating; }
     float shake() const { return trauma; }
 private:
+    std::vector<Projectile> shots;
+    void updateShots(float dt);
+    void defend(Vector2 source, int damage, Enemy* attacker);
     void resetLevel();
     void openChest();
     void addText(Vector2 position, const std::string& message, Color tint);

@@ -15,6 +15,8 @@ public:
     bool blocked(Rectangle box) const;
     const std::vector<Vector2>& enemySpawns() const { return spawns; }
     const std::vector<Vector2>& bossSpawns() const { return bosses; }
+    const std::vector<Vector2>& shadowSpawns() const { return shadows; }
+    const std::vector<Vector2>& cultistSpawns() const { return cultists; }
     bool onSpikes(Vector2 center) const;
     bool atExit(Vector2 center) const;
     const std::vector<WorldObject>& objects() const { return items; }
@@ -24,6 +26,6 @@ private:
     bool hitsWall(Rectangle box) const;
     std::vector<WorldObject> items;
     std::vector<std::string> rows;
-    std::vector<Vector2> spawns, bosses;
+    std::vector<Vector2> spawns, bosses, shadows, cultists;
     Vector2 start{};
 };

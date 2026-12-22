@@ -7,8 +7,7 @@
 void Enemy::receiveSwing(const Player& player) {
     if (!player.attacking() || lastSwing == player.swingId() || !touches(player.sword())) return;
     lastSwing = player.swingId();
-    --life;
-    flash = 0.14f;
+    damage(1);
 }
 
 Rectangle Enemy::hitbox() const {
@@ -34,13 +33,52 @@ void Enemy::knockback(Vector2 direction, const GameMap& map) {
     }
 }
 
-void Enemy::update(float dt, const GameMap& map, Vector2 target) {
-    if (dt <= 0 || !alive()) return;
+std::optional<Projectile> Enemy::update(float dt, const GameMap& map, Vector2 target, bool aggro) {
+    if (dt <= 0 || !alive()) return {};
     flash = std::max(0.f, flash - dt);
     if (stunTimer > 0) {
         stunTimer -= dt;
-        return; // Aturdido: no se mueve ni ataca.
+        return {}; // Aturdido: no se mueve ni ataca.
     }
+    const float dx = target.x - center.x, dy = target.y - center.y;
+    const float range = std::hypot(dx, dy);
+    const bool shadow = kind == EnemyType::Shadow;
+    const bool caster = kind == EnemyType::Cultist;
+    const Vector2 aim = range > 0 ? Vector2{dx/range, dy/range} : Vector2{};
+    auto visible = [&]() {
+        if (range > (caster ? 360 : shadow ? 260 : 150)) return false;
+        for (float d = 4; d < range; d += 4)
+            if (map.blocked({center.x + aim.x*d - 1, center.y + aim.y*d - 1, 2, 2}))
+                return false;
+        return true;
+    };
+    if (caster) {
+        remaining -= dt;
+        if (remaining <= 0 && phase == Pattern::Warning) {
+            phase = Pattern::Patrol;
+            remaining = 1.4f;
+            return Projectile{center, {charge.x * 220, charge.y * 220}};
+        }
+        if (remaining <= 0 && range > 0 && visible()) {
+            phase = Pattern::Warning;
+            remaining = 0.45f;
+            charge = aim;
+        }
+        return {};
+    }
+    if (!isBoss() && aggro && target.x > 0 && target.y > 0 && visible()) {
+        const float travel = std::min(range, dt * (shadow ? 155.f : 98.f));
+        for (float d = 0; d < travel; d += 2) {
+            const float step = std::min(2.f, travel - d);
+            const auto before = center;
+            center.x += aim.x * step;
+            if (map.blocked(hitbox())) center.x = before.x;
+            center.y += aim.y * step;
+            if (map.blocked(hitbox())) center.y = before.y;
+        }
+        return {};
+    }
+    if (shadow) return {};
     if (isBoss()) {
         remaining -= dt;
         if (remaining <= 0) {
@@ -58,7 +96,7 @@ void Enemy::update(float dt, const GameMap& map, Vector2 target) {
                 remaining = 1.4f;
             }
         }
-        if (phase == Pattern::Warning) return;
+        if (phase == Pattern::Warning) return {};
     }
     const float speed = phase == Pattern::Charge ? 210 : isBoss() ? 34 : 72;
     const int steps = static_cast<int>(std::ceil(speed * dt / 2));
@@ -75,4 +113,5 @@ void Enemy::update(float dt, const GameMap& map, Vector2 target) {
             direction = -direction;
         }
     }
+    return {};
 }
