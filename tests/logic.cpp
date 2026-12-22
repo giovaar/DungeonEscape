@@ -2,6 +2,9 @@
 #include "GameMap.h"
 #include "Game.h"
 #include <cassert>
+#include <algorithm>
+#include <queue>
+#include "DungeonGenerator.h"
 #include <cmath>
 #include <fstream>
 #include <iostream>
@@ -181,7 +184,70 @@ static void testChestRewards() {
     std::cout << "OK cofre cura al herido y da monedas extra a salud completa\n";
 }
 
+static void testGenerator() {
+    for (int floor = 1; floor <= 3; ++floor) {
+        for (std::uint32_t seed = 0; seed < 128; ++seed) {
+            auto grid = DungeonGenerator::generate(floor, seed);
+            assert(grid == DungeonGenerator::generate(floor, seed));
+            assert(grid != DungeonGenerator::generate(floor, seed + 1));
+            GameMap map(grid);
+            std::string cells;
+            for (const auto& row : grid) cells += row;
+            auto count = [&](char c) { return std::count(cells.begin(), cells.end(), c); };
+            assert(count('S') == 1 && count('E') == 1 && count('C') >= 1);
+            assert(count('X') >= 1 && count('T') && count('^') && count('M'));
+            assert(count('K') == (floor < 3) && count('D') == (floor < 3));
+            assert(count('B') == (floor == 3));
+            assert(map.bossSpawns().size() == (floor == 3 ? 1u : 0u));
+            assert(!map.enemySpawns().empty());
+            auto reachable = [&](bool unlocked) {
+                const int width = map.width();
+                std::queue<int> pending;
+                pending.push(static_cast<int>(cells.find('S')));
+                std::vector<bool> seen(cells.size());
+                std::string found;
+                while (!pending.empty()) {
+                    int p = pending.front();
+                    pending.pop();
+                    if (seen[p]) continue;
+                    seen[p] = true;
+                    char c = cells[p];
+                    if (c == '#' || c == 'T' || (c == 'D' && !unlocked)) continue;
+                    assert(p % width > 0 && p % width < width - 1);
+                    assert(p >= width && p < width * (map.height() - 1));
+                    found += c;
+                    for (int delta : {-1, 1, -width, width}) pending.push(p + delta);
+                }
+                return found;
+            };
+            auto closed = reachable(false);
+            assert(closed.find('C') != std::string::npos);
+            if (floor < 3) {
+                assert(closed.find('K') != std::string::npos);
+                assert(closed.find('E') == std::string::npos);
+            }
+            auto open = reachable(true);
+            assert(open.find('E') != std::string::npos);
+            assert(open.size() == cells.size() - count('#') - count('T'));
+        }
+    }
+    Game game;
+    game.update(0, {{}, true});
+    auto layout = [&]() {
+        std::string result;
+        for (int y = 0; y < game.level().height(); ++y)
+            for (int x = 0; x < game.level().width(); ++x)
+                result += game.level().cell(x,y);
+        return result;
+    };
+    const auto original = layout();
+    assert(game.level().enemySpawns().size() >= 2);
+    game.update(0, {{}, false, true});
+    assert(original == layout());
+}
+
 int main() {
+    testGenerator();
     testDanger();
     testStaminaDashBlock();
     testKnockback();

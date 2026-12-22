@@ -2,6 +2,7 @@
 #include "Constants.h"
 #include "TouchControls.h"
 #include <cmath>
+#include <algorithm>
 
 namespace {
 using namespace cfg;
@@ -194,8 +195,11 @@ void Game::draw() const {
         shakeX = std::sin(time * 63) * trauma;
         shakeY = std::cos(time * 47) * trauma;
     }
+    auto follow = [](float pos, float size, float view) {
+        return size <= view ? size / 2 : std::clamp(pos, view / 2, size - view / 2);
+    };
     BeginMode2D(Camera2D{{width / 2.f, (height + hud) / 2.f},
-        {map.width() * tile / 2.f + shakeX, map.height() * tile / 2.f + shakeY}, 0, 1});
+        {follow(position().x, map.width() * tile, width) + shakeX, follow(position().y, map.height() * tile, height - hud) + shakeY}, 0, 1});
     for (int y = 0; y < map.height(); ++y) {
         for (int x = 0; x < map.width(); ++x) {
             char c = map.cell(x, y);

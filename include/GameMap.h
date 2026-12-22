@@ -7,6 +7,7 @@
 class GameMap {
 public:
     explicit GameMap(const std::string& path);
+    explicit GameMap(std::vector<std::string> grid);
     int width() const { return static_cast<int>(rows.front().size()); }
     int height() const { return static_cast<int>(rows.size()); }
     Vector2 spawn() const { return start; }

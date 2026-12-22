@@ -2,6 +2,8 @@
 #include "Constants.h"
 #include <algorithm>
 #include <cmath>
+#include <random>
+#include "DungeonGenerator.h"
 
 namespace {
 constexpr const char* levels[] = {"maps/level1.txt", "maps/level2.txt", "maps/level3.txt"};
@@ -13,6 +15,8 @@ Vector2 normalized(Vector2 from, Vector2 toward) {
 }
 }
 
+Game::Game() : Game(levels[0]) { procedural = true; }
+
 Game::Game(const std::string& path, const std::string& save)
     : firstMap(path), savePath(save), campaign(path == levels[0]),
       checkpoint(campaign ? SaveSystem::load(save) : std::nullopt), map(path) {
@@ -20,7 +24,10 @@ Game::Game(const std::string& path, const std::string& save)
 }
 
 void Game::startLevel(int index, int coins) {
-    map = GameMap(index == 0 ? firstMap : levels[index]);
+    if (procedural) {
+        static std::mt19937 seeds(std::random_device{}());
+        map = GameMap(DungeonGenerator::generate(index + 1, seeds()));
+    } else map = GameMap(index == 0 ? firstMap : levels[index]);
     currentLevelIndex = index;
     startingCoins = coins;
     screen = GameState::Playing;

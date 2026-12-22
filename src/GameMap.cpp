@@ -4,13 +4,24 @@
 #include <fstream>
 #include <stdexcept>
 
-GameMap::GameMap(const std::string& path) {
+static std::vector<std::string> readRows(const std::string& path) {
     std::ifstream input(path);
     if (!input) throw std::runtime_error("No se pudo abrir " + path);
-    int starts = 0, exits = 0;
+    std::vector<std::string> grid;
     std::string line;
     while (std::getline(input, line)) {
         if (!line.empty() && line.back() == '\r') line.pop_back();
+        grid.push_back(line);
+    }
+    if (input.bad()) throw std::runtime_error("Error leyendo " + path);
+    return grid;
+}
+
+GameMap::GameMap(const std::string& path) : GameMap(readRows(path)) {}
+
+GameMap::GameMap(std::vector<std::string> grid) {
+    int starts = 0, exits = 0;
+    for (auto& line : grid) {
         const int y = height();
         if (line.empty() || (y && line.size() != rows.front().size()))
             throw std::runtime_error("Ancho incorrecto en fila " + std::to_string(y + 1));
@@ -34,8 +45,8 @@ GameMap::GameMap(const std::string& path) {
         }
         rows.push_back(line);
     }
-    if (input.bad() || starts != 1 || exits != 1)
-        throw std::runtime_error(path + " requiere un inicio S y una salida E");
+    if (starts != 1 || exits != 1)
+        throw std::runtime_error("El mapa requiere un inicio S y una salida E");
 }
 
 char GameMap::cell(int x, int y) const {

@@ -4,7 +4,7 @@ Push-Location $PSScriptRoot
 try {
     New-Item -ItemType Directory -Force build | Out-Null
     $flags = @('-std=c++17','-Wall','-Wextra','-Werror','-O2','-Iinclude','-Ivendor/raylib/include')
-    $logic = @('src/SaveSystem.cpp','src/GameMap.cpp','src/Player.cpp','src/Game.cpp','src/Enemy.cpp')
+    $logic = @('src/DungeonGenerator.cpp','src/SaveSystem.cpp','src/GameMap.cpp','src/Player.cpp','src/Game.cpp','src/Enemy.cpp')
     $libs = @('-Lvendor/raylib/lib','-lraylib','-lopengl32','-lgdi32','-lwinmm')
     & g++ @flags @logic src/main.cpp src/Renderer.cpp src/AudioManager.cpp @libs -o build/DungeonEscape.exe
     if ($LASTEXITCODE) { throw "Error de compilacion ($LASTEXITCODE)" }

@@ -24,7 +24,8 @@ struct Input {
 
 class Game {
 public:
-    explicit Game(const std::string& path = "maps/level1.txt", const std::string& save = "savegame.txt");
+    Game();
+    explicit Game(const std::string& path, const std::string& save = "savegame.txt");
     const Player& hero() const { return player; }
     const std::vector<Enemy>& enemies() const { return patrols; }
     int run(bool smokeTest);
@@ -42,7 +43,7 @@ private:
     void addText(Vector2 position, const std::string& message, Color tint);
     int currentLevelIndex = 0, startingCoins = 0;
     std::string firstMap, savePath;
-    bool campaign, saveFailed = false;
+    bool procedural = false, campaign, saveFailed = false;
     std::optional<Checkpoint> checkpoint;
     void startLevel(int index, int coins);
     GameMap map;
